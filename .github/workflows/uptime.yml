@@ -23,8 +23,19 @@ jobs:
         run: curl -fsS --retry 3 --retry-delay 10 --max-time 20 -o /dev/null https://api.graphweave.online/api/graphs
       - name: Studio
         run: curl -fsS --retry 3 --retry-delay 10 --max-time 20 https://www.graphweave.online | grep -q "<title>graphweave"
-      - name: Sign-in still required for questions
+      # Sign-in can be switched off on the server. The repository variable
+      # SIGNIN_REQUIRED says which mode to expect: "true" means a question
+      # without a token must be refused (401); anything else means questions
+      # must be answered (200). Unset means sign-in is off. Set it to "true"
+      # in Settings > Secrets and variables > Actions > Variables when sign-in
+      # is switched back on.
+      - name: Questions answered or refused as configured
+        env:
+          SIGNIN_REQUIRED: ${{ vars.SIGNIN_REQUIRED }}
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST https://api.graphweave.online/api/trace \
+          if [ "$SIGNIN_REQUIRED" = "true" ]; then expected=401; else expected=200; fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 10 --max-time 30 \
+            -X POST https://api.graphweave.online/api/trace \
             -H 'content-type: application/json' -d '{"query":"uptime"}')
-          echo "$code"; test "$code" = 401
+          echo "sign-in required: ${SIGNIN_REQUIRED:-unset}, expected $expected, got $code"
+          test "$code" = "$expected"
