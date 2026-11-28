@@ -72,4 +72,19 @@ jobs:
       - run: python -c "import graphrag, graphrag.api.app, graphrag.worker.app, graphrag.worker.tasks, graphrag.worker.compile, graphrag.cli, graphrag.agent_tools"
       - run: python -c "import redis; assert redis.Redis(host='127.0.0.1', port=6379).ping()"
       # Packaging is verified in the package job after its frontend build.
-      - run: python -m pytest -q src/tests --ignore=src/tests/test_packaging.py
+      # A crash in native code (exit 139) ends pytest before it reports which
+      # test was running. pytest's fault handler prints that to stderr; on a
+      # crash the traceback is also raised as an annotation, which shows on
+      # the run page without opening the log.
+      - name: Backend tests
+        shell: bash
+        run: |
+          set +e
+          python -m pytest -q src/tests --ignore=src/tests/test_packaging.py 2> >(tee pytest-stderr.txt >&2)
+          code=$?
+          sleep 1
+          if [ "$code" -ge 128 ] || grep -q "Fatal Python error" pytest-stderr.txt; then
+            trace=$(grep -A30 "Fatal Python error" pytest-stderr.txt | head -30 | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=pytest crashed (exit $code)::${trace:-no fault handler output}"
+          fi
+          exit "$code"
