@@ -1,10 +1,10 @@
-# Checks the live site and API every 30 minutes. A failed run makes GitHub
+# Checks the live site and API every 6 hours. A failed run makes GitHub
 # email the repository owner, which is the whole alert.
 name: uptime
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions: {}
